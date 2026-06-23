@@ -1,0 +1,701 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>キャリア対話（試作版）</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { font-family: -apple-system, BlinkMacSystemFont, "Hiragino Sans", "Hiragino Kaku Gothic ProN", "Noto Sans JP", Meiryo, sans-serif; color: #4a3f38; background: #faf6f1; min-height: 100vh; }
+  .app { max-width: 600px; margin: 0 auto; min-height: 100vh; display: flex; flex-direction: column; }
+  .screen { display: none; flex: 1; flex-direction: column; }
+  .screen.active { display: flex; }
+
+  .proto-banner { background: #fdf3ec; color: #c47440; font-size: 11px; text-align: center; padding: 6px 12px; line-height: 1.6; border-bottom: 0.5px solid #f0e4d8; }
+
+  /* スタート */
+  #screen-start { padding: 1.5rem 1.25rem; justify-content: center; }
+  .hero { text-align: center; }
+  .hero-icon { width: 56px; height: 56px; background: #fdf3ec; border-radius: 50%; display: flex; align-items: center; justify-content: center; margin: 0 auto 1.25rem; }
+  .hero-icon svg { width: 26px; height: 26px; }
+  .hero h1 { font-size: 21px; font-weight: 500; color: #4a3f38; margin-bottom: 0.75rem; line-height: 1.6; }
+  .hero p { font-size: 14px; color: #8a7e78; line-height: 1.9; margin-bottom: 1.5rem; }
+  .notice { background: #fff; border: 0.5px solid #e8e0d8; border-radius: 12px; padding: 1rem 1.1rem; text-align: left; font-size: 13px; color: #7a6e68; line-height: 1.9; margin-bottom: 1.5rem; }
+  .notice b { color: #c47440; font-weight: 600; }
+  .choose-label { font-size: 13px; color: #8a7e78; margin-bottom: 0.75rem; }
+  .btn-primary { background: #e8a87c; color: white; border: none; border-radius: 10px; padding: 13px 28px; font-size: 15px; font-weight: 500; cursor: pointer; transition: opacity 0.15s; display: inline-flex; align-items: center; justify-content: center; gap: 6px; }
+  .btn-primary:hover { opacity: 0.85; }
+  .btn-primary:disabled { opacity: 0.4; cursor: default; }
+  .ghost-btn { display: flex; align-items: center; justify-content: center; gap: 6px; width: 100%; background: transparent; border: 0.5px solid #e8e0d8; border-radius: 10px; padding: 12px; font-size: 14px; color: #8a7e78; cursor: pointer; }
+  .ghost-btn:hover { color: #5a4f48; border-color: #c8beb8; }
+  .ghost-btn svg { width: 14px; height: 14px; }
+  .link-btn { background: none; border: none; color: #b0a49a; font-size: 13px; cursor: pointer; text-decoration: underline; margin-top: 1rem; }
+  .link-btn:hover { color: #8a7e78; }
+
+  /* チャット */
+  .chat-head { padding: 12px 16px; border-bottom: 0.5px solid #ece4dc; display: flex; align-items: center; gap: 10px; background: #fff; }
+  .chat-head .dot { width: 34px; height: 34px; border-radius: 50%; background: #fdf3ec; display: flex; align-items: center; justify-content: center; flex-shrink: 0; }
+  .chat-head .dot svg { width: 18px; height: 18px; }
+  .chat-head .name { font-size: 14px; font-weight: 500; color: #4a3f38; }
+  .chat-head .sub { font-size: 11px; color: #b0a49a; }
+  .chat-body { flex: 1; overflow-y: auto; padding: 1.25rem 1rem 1.5rem; display: flex; flex-direction: column; gap: 12px; }
+  .row { display: flex; gap: 8px; max-width: 88%; }
+  .row.ai { align-self: flex-start; }
+  .row.me { align-self: flex-end; flex-direction: row-reverse; }
+  .avatar { width: 30px; height: 30px; border-radius: 50%; background: #fdf3ec; flex-shrink: 0; display: flex; align-items: center; justify-content: center; }
+  .avatar svg { width: 16px; height: 16px; }
+  .bubble { padding: 11px 15px; border-radius: 16px; font-size: 14.5px; line-height: 1.8; white-space: pre-wrap; word-break: break-word; }
+  .row.ai .bubble { background: #fff; border: 0.5px solid #ece4dc; border-top-left-radius: 5px; color: #4a3f38; }
+  .row.me .bubble { background: #e8a87c; color: #fff; border-top-right-radius: 5px; }
+  .typing .bubble { display: flex; gap: 4px; align-items: center; padding: 14px 16px; }
+  .typing .tdot { width: 7px; height: 7px; border-radius: 50%; background: #d9cabb; animation: blink 1.2s infinite; }
+  .typing .tdot:nth-child(2) { animation-delay: 0.2s; }
+  .typing .tdot:nth-child(3) { animation-delay: 0.4s; }
+  @keyframes blink { 0%, 60%, 100% { opacity: 0.3; } 30% { opacity: 1; } }
+
+  /* 入力（テキスト） */
+  #input-area { background: #fff; border-top: 0.5px solid #ece4dc; }
+  .chat-input { padding: 10px 12px; display: flex; gap: 8px; align-items: flex-end; }
+  .chat-input textarea { flex: 1; border: 0.5px solid #e8e0d8; border-radius: 18px; padding: 10px 14px; font-size: 14.5px; line-height: 1.6; resize: none; outline: none; font-family: inherit; background: #fdfaf7; max-height: 120px; color: #4a3f38; }
+  .chat-input textarea:focus { border-color: #e8c4a8; background: #fff; }
+  .chat-input textarea:disabled { background: #f5f0ea; }
+  .send-btn { width: 40px; height: 40px; border-radius: 50%; background: #e8a87c; border: none; flex-shrink: 0; cursor: pointer; display: flex; align-items: center; justify-content: center; transition: opacity 0.15s; }
+  .send-btn:hover { opacity: 0.85; }
+  .send-btn:disabled { opacity: 0.35; cursor: default; }
+  .send-btn svg { width: 18px; height: 18px; stroke: #fff; }
+  .skip-link { text-align: center; padding: 0 12px 8px; }
+  .skip-link button { background: none; border: none; color: #b0a49a; font-size: 12px; cursor: pointer; text-decoration: underline; }
+  .skip-link button:hover { color: #8a7e78; }
+
+  /* 入力（選択・複数選択・10段階） */
+  .choice-area { padding: 12px; display: flex; flex-direction: column; gap: 8px; }
+  .choice-btn { background: #fdfaf7; border: 0.5px solid #e8c4a8; border-radius: 14px; padding: 12px 14px; font-size: 14px; color: #c47440; cursor: pointer; text-align: center; transition: all 0.15s; }
+  .choice-btn:hover { background: #fdf3ec; }
+  .choice-btn.selected { background: #e8a87c; border-color: #e8a87c; color: #fff; }
+  .multi-hint { font-size: 12px; color: #b0a49a; text-align: center; padding-bottom: 2px; }
+  .multi-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  .multi-grid .choice-btn { font-size: 13px; padding: 11px 6px; }
+  .multi-go { width: 100%; margin-top: 6px; background: #6b5a4d; }
+  .multi-go:disabled { background: #cabcae; opacity: 1; }
+  .scale-labels { display: flex; justify-content: space-between; font-size: 11px; color: #b0a49a; padding: 0 4px 4px; }
+  .scale-wrap { display: flex; flex-wrap: wrap; gap: 7px; justify-content: center; }
+  .scale-btn { width: 42px; height: 42px; border-radius: 50%; border: 0.5px solid #e8c4a8; background: #fdfaf7; color: #c47440; font-size: 15px; cursor: pointer; transition: all 0.15s; }
+  .scale-btn:hover { background: #e8a87c; color: #fff; border-color: #e8a87c; }
+  .reason-panel { background: #fdfaf7; border: 0.5px solid #e8e0d8; border-radius: 12px; padding: 10px 12px; margin-top: 8px; }
+  .reason-plabel { font-size: 13px; color: #c47440; font-weight: 500; margin-bottom: 6px; }
+  .reason-ta { width: 100%; min-height: 58px; border: 0.5px solid #e8e0d8; border-radius: 10px; padding: 10px; font-size: 14px; line-height: 1.7; resize: vertical; outline: none; font-family: inherit; background: #fff; color: #4a3f38; }
+  .reason-ta:focus { border-color: #e8c4a8; }
+  .reason-help-toggle { background: none; border: none; color: #b0a49a; font-size: 12px; text-decoration: underline; cursor: pointer; padding: 8px 0 4px; }
+  .reason-help-toggle:hover { color: #8a7e78; }
+  .starter-chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 4px; }
+  .starter-chip { background: #fff; border: 0.5px solid #e8c4a8; border-radius: 14px; padding: 6px 10px; font-size: 12px; color: #c47440; cursor: pointer; }
+  .starter-chip:hover { background: #fdf3ec; }
+
+  .make-sheet-wrap { padding: 0 1rem 1.25rem; }
+  .make-sheet-wrap .btn-primary { width: 100%; }
+
+  /* スクロール画面共通 */
+  .scroll { padding: 1.25rem 1rem; overflow-y: auto; }
+  .card { background: #fff; border: 0.5px solid #e8e0d8; border-radius: 16px; padding: 1.5rem; margin-bottom: 1rem; }
+  .head-icon { width: 56px; height: 56px; background: #fdf3ec; border-radius: 50%; display: flex; align-items: center; justify-content: center; margin: 0 auto 1rem; }
+  .head-icon svg { width: 26px; height: 26px; }
+  .h-title { font-size: 20px; font-weight: 500; color: #4a3f38; margin-bottom: 0.5rem; text-align: center; }
+  .h-sub { font-size: 13px; color: #8a7e78; line-height: 1.8; text-align: center; }
+
+  /* シート */
+  .sheet-block { padding: 1rem 0; border-bottom: 0.5px solid #f0ebe5; }
+  .sheet-block:last-child { border-bottom: none; }
+  .sheet-q { font-size: 13px; color: #c47440; font-weight: 500; margin-bottom: 0.5rem; line-height: 1.6; }
+  .sheet-a { font-size: 14px; color: #5a4f48; line-height: 1.9; white-space: pre-wrap; }
+  .sheet-a.empty { color: #c9bdb4; }
+  .action-row { display: flex; gap: 10px; margin: 1rem 0 0; }
+  .btn-action { flex: 1; background: #fdfaf7; border: 0.5px solid #e8e0d8; border-radius: 10px; padding: 12px; font-size: 14px; color: #7a6258; cursor: pointer; display: inline-flex; align-items: center; justify-content: center; gap: 6px; transition: all 0.15s; }
+  .btn-action:hover { background: #fdf3ec; border-color: #e8c4a8; }
+  .btn-action svg { width: 16px; height: 16px; }
+  .next-wrap { margin-top: 1.25rem; }
+  .next-wrap .btn-primary { width: 100%; margin-bottom: 0.6rem; }
+  .next-wrap .ghost-btn { }
+
+  /* 気づきメモ */
+  .memo-help { background: #fdf6f0; border-left: 2px solid #e8a87c; border-radius: 0 10px 10px 0; padding: 0.9rem 1.1rem; font-size: 13px; color: #7a6258; line-height: 1.9; margin-bottom: 1rem; }
+  textarea.memo { width: 100%; min-height: 150px; border: 0.5px solid #e8e0d8; border-radius: 12px; padding: 14px; font-size: 15px; line-height: 1.9; color: #4a3f38; resize: vertical; outline: none; font-family: inherit; background: #fdfaf7; }
+  textarea.memo:focus { border-color: #e8c4a8; background: #fff; }
+
+  /* ふりかえり */
+  .tl-intro { text-align: center; font-size: 13px; color: #8a7e78; line-height: 1.9; margin-bottom: 1.5rem; }
+  .timeline { position: relative; padding-left: 28px; }
+  .timeline::before { content: ""; position: absolute; left: 9px; top: 6px; bottom: 6px; width: 2px; background: #ece0d4; }
+  .tl-node { position: relative; margin-bottom: 1rem; }
+  .tl-node::before { content: ""; position: absolute; left: -23px; top: 6px; width: 12px; height: 12px; border-radius: 50%; background: #e8a87c; border: 3px solid #faf6f1; }
+  .tl-node.today::before { background: #c47440; box-shadow: 0 0 0 3px #fbe3d2; }
+  .tl-card { background: #fff; border: 0.5px solid #e8e0d8; border-radius: 14px; padding: 1rem 1.1rem; }
+  .tl-date { font-size: 11px; color: #b0a49a; margin-bottom: 0.3rem; }
+  .tl-badge { display: inline-block; background: #f5ede5; color: #c47440; font-size: 10px; padding: 2px 8px; border-radius: 10px; margin-left: 6px; }
+  .tl-topic { font-size: 15px; font-weight: 500; color: #4a3f38; line-height: 1.6; margin-bottom: 0.6rem; }
+  .tl-label { font-size: 11px; color: #c47440; margin-bottom: 0.2rem; }
+  .tl-memo { font-size: 13.5px; color: #5a4f48; line-height: 1.85; white-space: pre-wrap; }
+  .tl-memo.empty { color: #c9bdb4; }
+  .tl-toggle { background: none; border: none; color: #b0a49a; font-size: 12px; cursor: pointer; padding: 8px 0 0; text-decoration: underline; }
+  .tl-toggle:hover { color: #8a7e78; }
+  .tl-detail { display: none; margin-top: 0.6rem; padding-top: 0.6rem; border-top: 0.5px solid #f0ebe5; }
+  .tl-detail.open { display: block; }
+  .tl-qa { margin-bottom: 0.6rem; }
+  .tl-qa .q { font-size: 12px; color: #c47440; line-height: 1.6; }
+  .tl-qa .a { font-size: 13px; color: #5a4f48; line-height: 1.8; white-space: pre-wrap; }
+  .tl-qa .a.empty { color: #c9bdb4; }
+
+  .toast { position: fixed; bottom: 24px; left: 50%; transform: translateX(-50%) translateY(20px); background: #4a3f38; color: white; font-size: 13px; padding: 10px 20px; border-radius: 20px; opacity: 0; transition: all 0.25s; pointer-events: none; z-index: 10; }
+  .toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+
+  svg { fill: none; stroke: #e8a87c; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; }
+
+  @media print { .proto-banner, .action-row, .next-wrap { display: none !important; } .card { border: none; padding: 0.5rem 0; } }
+</style>
+</head>
+<body>
+<div class="app">
+
+  <!-- スタート -->
+  <div id="screen-start" class="screen active">
+    <div class="hero">
+      <div class="hero-icon">
+        <svg viewBox="0 0 24 24"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>
+      </div>
+      <h1>少しおしゃべりしながら、<br>気持ちを整理しませんか</h1>
+      <p>うまく話せなくて大丈夫。<br>聞かれたことに、思いつくまま答えてみてください。</p>
+      <div class="notice">
+        ・カウンセラーと話す前に、少し整理をしませんか<br>
+        ・話した内容は、カウンセラーに共有できます<br>
+        ・所要時間は <b>約10分</b> です。<br>
+        ・正解はありません。途中でやめても大丈夫です。
+      </div>
+      <div class="choose-label">あてはまる方を選んでください</div>
+      <button class="btn-primary" style="width:100%; margin-bottom:0.6rem;" onclick="startFlow('first')">はじめての方</button>
+      <button class="ghost-btn" onclick="startFlow('return')">利用したことがある方</button>
+      <br>
+      <button class="link-btn" onclick="showTimeline()">これまでのふりかえりを見る</button>
+    </div>
+  </div>
+
+  <!-- 準備中（利用したことがある方） -->
+  <div id="screen-soon" class="screen scroll" style="justify-content:center;">
+    <div class="card" style="text-align:center;">
+      <div class="head-icon"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><polyline points="12 7 12 12 15 14"/></svg></div>
+      <div class="h-title">準備中です</div>
+      <div class="h-sub">「利用したことがある方」専用の入口は、<br>いま、これから作っているところです。<br>もうしばらくお待ちください。</div>
+    </div>
+    <div class="next-wrap"><button class="btn-primary" onclick="showScreen('screen-start')">スタートに戻る</button></div>
+  </div>
+
+  <!-- チャット -->
+  <div id="screen-chat" class="screen">
+    <div class="proto-banner">※これは試作版です。相手の返事は、あらかじめ用意したサンプルで、まだ本物のAIではありません。</div>
+    <div class="chat-head">
+      <div class="dot"><svg viewBox="0 0 24 24"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg></div>
+      <div>
+        <div class="name">きき手（準備サポート）</div>
+        <div class="sub" id="chat-sub">あなたの言葉を整理するお手伝いをします</div>
+      </div>
+    </div>
+    <div class="chat-body" id="chat-body"></div>
+
+    <div id="input-area">
+      <div id="text-mode">
+        <div class="chat-input">
+          <textarea id="msg-input" rows="1" placeholder="メッセージを入力…" disabled></textarea>
+          <button class="send-btn" id="send-btn" onclick="onSend()" disabled>
+            <svg viewBox="0 0 24 24"><line x1="22" y1="2" x2="11" y2="13"/><polygon points="22 2 15 22 11 13 2 9 22 2"/></svg>
+          </button>
+        </div>
+        <div class="skip-link"><button id="skip-btn" onclick="onSkip()" disabled>スキップする</button></div>
+      </div>
+      <div id="choice-area" class="choice-area" style="display:none;"></div>
+    </div>
+
+    <div class="make-sheet-wrap" id="make-sheet-wrap" style="display:none;">
+      <button class="btn-primary" onclick="showSheet()">シートを作る</button>
+    </div>
+  </div>
+
+  <!-- 引き継ぎシート -->
+  <div id="screen-sheet" class="screen scroll">
+    <div class="card">
+      <div class="head-icon">
+        <svg viewBox="0 0 24 24"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="8" y1="13" x2="16" y2="13"/><line x1="8" y1="17" x2="13" y2="17"/></svg>
+      </div>
+      <div class="h-title">カウンセラーへの引き継ぎシート</div>
+      <div class="h-sub">この内容を印刷するか、コピーして<br>カウンセラーに渡してください。</div>
+      <div id="sheet-body" style="margin-top:1rem;"></div>
+      <div class="action-row">
+        <button class="btn-action" onclick="copySheet()">
+          <svg viewBox="0 0 24 24"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+          コピー
+        </button>
+        <button class="btn-action" onclick="window.print()">
+          <svg viewBox="0 0 24 24"><polyline points="6 9 6 2 18 2 18 9"/><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><rect x="6" y="14" width="12" height="8"/></svg>
+          印刷
+        </button>
+      </div>
+    </div>
+    <div class="next-wrap">
+      <button class="btn-primary" onclick="goMemo()">カウンセリングの後、気づきを書く →</button>
+      <button class="ghost-btn" onclick="showTimeline()">
+        <svg viewBox="0 0 24 24"><line x1="12" y1="20" x2="12" y2="10"/><line x1="18" y1="20" x2="18" y2="4"/><line x1="6" y1="20" x2="6" y2="16"/></svg>
+        ふりかえりを見る
+      </button>
+    </div>
+  </div>
+
+  <!-- 気づきメモ -->
+  <div id="screen-memo" class="screen scroll">
+    <div class="card">
+      <div class="head-icon">
+        <svg viewBox="0 0 24 24"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/></svg>
+      </div>
+      <div class="h-title">気づきメモ</div>
+      <div class="h-sub">カウンセリングを終えたら、<br>見つかったこと・気づいたことを残しましょう。</div>
+      <div class="memo-help" style="margin-top:1rem;">
+        ここは、あなた自身で書いても、カウンセラーと一緒に書いてもOKです。<br>
+        書きためた言葉は、あとで「ふりかえり」で見返せます。
+      </div>
+      <textarea class="memo" id="memo-input" placeholder="例：「人の役に立っている実感がほしい」が自分の軸かもしれない、と気づいた。"></textarea>
+    </div>
+    <div class="next-wrap">
+      <button class="btn-primary" onclick="saveMemo()">保存して、ふりかえりへ →</button>
+      <button class="ghost-btn" onclick="showTimeline()">あとで書く</button>
+    </div>
+  </div>
+
+  <!-- ふりかえり -->
+  <div id="screen-timeline" class="screen scroll">
+    <div class="card" style="padding-bottom:1rem;">
+      <div class="head-icon">
+        <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><polyline points="12 7 12 12 15 14"/></svg>
+      </div>
+      <div class="h-title">あなたの歩み</div>
+      <div class="tl-intro">一回いっかいは小さな点でも、<br>ふりかえると、点と点がつながっていきます。</div>
+      <div class="timeline" id="timeline"></div>
+    </div>
+    <div class="next-wrap">
+      <button class="btn-primary" onclick="restartAll()">新しい回をはじめる</button>
+    </div>
+    <div style="text-align:center; font-size:11px; color:#b0a49a; line-height:1.8; padding:0 0.5rem;">
+      ※試作版のため、いちばん上の見本以外は、ページを閉じると消えます。本番では、ずっと残るようにします。
+    </div>
+  </div>
+
+</div>
+<div class="toast" id="toast">コピーしました</div>
+
+<script>
+// ============================================================
+// 会話の台本：2つの入口（初回 / 利用したことがある）に分ける
+// ============================================================
+// step.type : 'choice'（1つ選ぶ） / 'multi'（複数選ぶ） / 'scale'（10段階） / 'text'（自由入力）
+// step.ack  : その答えへの受け止め方（関数）。省略時は標準のあいづち
+// step.bridgeNext : 次の質問へ移る前に入れるひとこと
+// step.fq   : もう一歩の追加の問い（自由入力）
+// step.optional / placeholder / isTopic / max（multiの上限）
+
+// ---- はじめての方（いま作り込み中の流れ） ----
+const GREETING_REPEAT =
+  "こんにちは。今日は来てくれてありがとうございます。\n" +
+  "カウンセリングの前に、少しだけあなたの気持ちや悩みを教えてください。\n" +
+  "うまく言葉になっていなくて大丈夫です。";
+
+const STEPS_REPEAT = [
+  {
+    type: 'multi', max: 3,
+    q: 'いまはどんな気持ちですか？　近いものを、最大3つまで選んでください。',
+    options: [
+      'モヤモヤしている', '不安を感じている', '焦っている', '自信がない',
+      '迷っている', '現状を変えたい', '気持ちを整理したい', '前向きな1歩を踏み出したい'
+    ],
+    ack: (a) => a.split('、').map(s => '「' + s + '」').join('') + '——そうなんですね。',
+    bridgeNext: 'ありがとうございます。では、次の質問をさせてください。'
+  },
+  {
+    type: 'scale',
+    q: '今ふりかえってみて、最近（ここ1週間くらい）の「充実度・満足度（モヤモヤ度）」は、10段階のどれくらいですか？',
+    ack: (a) => 'なるほど、' + a.split(' ')[0] + '点なんですね。'
+  },
+  {
+    type: 'reason', max: 3,
+    q: 'いまの点数に、近いものを選んで、その理由を教えてもらえますか？\n（最大3つまで。言葉が出てこないときは「例から選ぶ」を使ってください）',
+    ack: () => 'ありがとうございます。書いてくれた内容、しっかり受け取りました。',
+    areas: [
+      { key: 'work',     label: '仕事',       starters: ['残業が多くて、自分の時間がとれない', '正直、いまの仕事にやりがいを感じない', '上司や同僚との関係で気をつかう', 'がんばっても、評価されている気がしない', '新しい仕事に挑戦できていて、楽しい', '大きな不満はなく、安定している'] },
+      { key: 'private',  label: 'プライベート', starters: ['家族との時間が、心の支えになっている', 'パートナーや友人との関係で悩んでいる', '趣味の時間がとれて、リフレッシュできている', 'ずっと忙しくて、休めていない', '生活のリズムが乱れがち', 'プライベートは充実している'] },
+      { key: 'relation', label: '人間関係',     starters: ['本音で話せる人がいて、安心できる', 'まわりに気をつかいすぎて疲れる', '職場や周囲で、孤立を感じる', '信頼できる仲間に恵まれている'] },
+      { key: 'money',    label: 'お金',         starters: ['収入や将来のお金が不安', 'いまの収入で、生活は安定している', '教育費や老後など、将来の備えが気になる'] },
+      { key: 'health',   label: '体調・心身',   starters: ['なかなか寝つけない・眠りが浅い', '疲れがたまって、なかなかとれない', '気持ちに余裕がなくなっている', '体調はよく、元気に過ごせている'] },
+      { key: 'future',   label: '将来のこと',   starters: ['この先どうなるか、見通しが立たない', 'やりたいことの目標がある', '進む方向に迷っている', '少しずつ、やりたいことが見えてきた'] }
+    ]
+  }
+];
+
+// ---- はじめての方（※後で作り込む。いまは前回までの流れを暫定で使用）----
+const GREETING_FIRST =
+  "こんにちは。今日は来てくれてありがとうございます。\n" +
+  "カウンセリングの前に、少しだけ気持ちを整理するお手伝いをしますね。気楽にいきましょう。";
+
+const STEPS_FIRST = [
+  { type: 'choice', q: 'まず、いまはどんな気持ちですか？　近いものを選んでください。',
+    options: ['前向きな気分', 'まあまあ・ふつう', 'もやもやしている', 'しんどい・つらい', '自分でもよくわからない'] },
+  { type: 'scale', q: '最近の毎日の「充実度・満足度」は、10段階でいうと、いまどのくらいですか？' },
+  { type: 'text', optional: true,
+    q: '最近、印象に残っているエピソードはありますか？\n楽しかった・嬉しかった・悲しかった・寂しかった・悔しかった——どんな出来事でもかまいません。\n※答えにくければ、とばしても大丈夫です。' },
+  { type: 'text', isTopic: true,
+    q: 'ありがとうございます。それでは——今日はどんなことを話したいですか？　うまくまとまっていなくて大丈夫です。' }
+];
+
+// ---- 利用したことがある方（2回目以降）の流れ ----
+const GREETING_RETURN =
+  "こんにちは。カウンセリングの前に、少しだけあなたのことを教えてください。\n" +
+  "答えにくいもの、思いつかないものは、とばしてもらって構いません。";
+
+const STEPS_RETURN = [
+  { type: 'scale',
+    q: '働き方はどうでしたか？　10点満点でいうと、どのくらいでしょう？',
+    ack: (a) => 'なるほど、' + a.split(' ')[0] + '点なんですね。',
+    fq: 'その点数をつけた理由を、教えてもらえますか？' },
+  { type: 'scale',
+    q: '充実度・満足度はどうでしたか？　10点満点でいうと、どのくらいでしょう？',
+    ack: (a) => 'なるほど、' + a.split(' ')[0] + '点なんですね。',
+    fq: 'その点数をつけた理由を、教えてもらえますか？' },
+  { type: 'text', optional: true,
+    q: '印象に残っているエピソードはありますか？\n楽しかった・嬉しかった・悲しかった・寂しかった・悔しかった——どんなことでもかまいません。' }
+];
+
+const FLOWS = {
+  first:  { greeting: GREETING_REPEAT, steps: STEPS_REPEAT },   // はじめての方
+  return: { greeting: GREETING_RETURN, steps: STEPS_RETURN }    // 利用したことがある方
+};
+
+const CLOSING = "ここまで、話してくれてありがとうございました。\nいまの内容を1枚のシートにまとめますね。これをカウンセラーに渡せば、続きから深めていけます。";
+const ACKS = ["話してくれてありがとうございます。", "なるほど、よくわかります。", "そう感じているんですね。", "教えてくれてありがとう。", "うんうん、受け取りました。", "正直に話してもらえてうれしいです。"];
+const SKIP_ACKS = ["大丈夫ですよ。話せそうになったら、また聞かせてください。", "無理に思い出さなくて大丈夫。次にいきましょう。", "うまく言葉にできないときもありますよね。それも大切なサインです。"];
+
+// ====== 日付 ======
+function fmtDate(d) { return d.getFullYear() + "年" + (d.getMonth() + 1) + "月" + d.getDate() + "日"; }
+const NOW = new Date();
+function daysAgo(n) { return new Date(NOW.getTime() - n * 86400000); }
+
+// ====== 記録（回）======
+let rounds = [
+  { date: fmtDate(daysAgo(56)), topic: "今の仕事に、なんとなく違和感がある",
+    qa: [ { q: "いまはどんな気持ちですか？", a: "もやもやしている" }, { q: "今日はどんなことを話したいですか？", a: "今の仕事を続けていいのか迷っている。" } ],
+    memo: "話していて、「人の役に立っている実感がほしい」が自分の軸かもしれない、と気づいた。" },
+  { date: fmtDate(daysAgo(28)), topic: "その“実感”を、どう持てるか",
+    qa: [ { q: "充実度・満足度は10段階で？", a: "5 / 10" }, { q: "今日はどんなことを話したいですか？", a: "誰かの役に立っていると感じられる働き方を考えたい。" } ],
+    memo: "今の職場でも工夫できる部分があると分かった。一方で、評価のされ方への引っかかりは残っている。次はそこを掘りたい。" }
+];
+let currentRound = null;
+
+// ====== チャット状態 ======
+let activeSteps = STEPS_REPEAT;
+let si = 0, phase = 'main', pendingQ = null, qa = [], ackIndex = 0, skipIndex = 0, busy = false, topicAnswer = '', expecting = null;
+let currentMultiOptions = [], currentMultiMax = 3, multiSelected = [];
+let reasonAreas = [], reasonSelected = [], reasonText = {}, reasonMax = 3;
+
+const body = () => document.getElementById('chat-body');
+const $ = id => document.getElementById(id);
+function escHtml(s) { return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;'); }
+function scrollDown() { const b = body(); b.scrollTop = b.scrollHeight; }
+function showScreen(id) { document.querySelectorAll('.screen').forEach(s => s.classList.remove('active')); $(id).classList.add('active'); window.scrollTo({ top: 0 }); }
+
+function addBubble(who, text) {
+  const row = document.createElement('div');
+  row.className = 'row ' + who;
+  const avatar = who === 'ai' ? '<div class="avatar"><svg viewBox="0 0 24 24"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg></div>' : '';
+  row.innerHTML = avatar + '<div class="bubble">' + escHtml(text) + '</div>';
+  body().appendChild(row); scrollDown();
+}
+function showTyping() {
+  const row = document.createElement('div'); row.className = 'row ai typing'; row.id = 'typing';
+  row.innerHTML = '<div class="avatar"><svg viewBox="0 0 24 24"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg></div><div class="bubble"><span class="tdot"></span><span class="tdot"></span><span class="tdot"></span></div>';
+  body().appendChild(row); scrollDown();
+}
+function hideTyping() { const t = $('typing'); if (t) t.remove(); }
+
+function aiSequence(items, done) {
+  lockInput();
+  let idx = 0;
+  function step() {
+    if (idx >= items.length) { if (done) done(); return; }
+    showTyping();
+    const wait = 600 + Math.min(items[idx].text.length * 16, 1200);
+    setTimeout(() => {
+      hideTyping(); addBubble('ai', items[idx].text);
+      if (items[idx].isQuestion) pendingQ = items[idx].text;
+      idx++; step();
+    }, wait);
+  }
+  step();
+}
+
+function pick(arr, kind) {
+  if (kind === 'skip') { const v = arr[skipIndex % arr.length]; skipIndex++; return v; }
+  const v = arr[ackIndex % arr.length]; ackIndex++; return v;
+}
+function reflection(answerText, plain) {
+  const t = (answerText || '').replace(/\s+/g, ' ').trim();
+  if (t === '') return pick(SKIP_ACKS, 'skip');
+  if (plain) return pick(ACKS, 'ack');
+  let quote = '';
+  if (t.length >= 2 && (ackIndex % 2 === 0)) {
+    const snip = t.length > 22 ? t.slice(0, 22) + '…' : t;
+    quote = '「' + snip + '」——\n';
+  }
+  return quote + pick(ACKS, 'ack');
+}
+
+// ====== 入力モードの切り替え ======
+function lockInput() {
+  busy = true;
+  $('msg-input').disabled = true; $('send-btn').disabled = true; $('skip-btn').disabled = true;
+  $('choice-area').style.display = 'none'; $('choice-area').innerHTML = '';
+}
+function setupInput(exp) {
+  busy = false;
+  if (!exp || exp.type === 'text') {
+    $('text-mode').style.display = 'block'; $('choice-area').style.display = 'none';
+    const i = $('msg-input'); i.disabled = false; i.value = ''; i.style.height = 'auto';
+    i.placeholder = (exp && exp.placeholder) ? exp.placeholder : 'メッセージを入力…';
+    $('send-btn').disabled = false; $('skip-btn').disabled = false; i.focus();
+  } else if (exp.type === 'choice') {
+    $('text-mode').style.display = 'none'; renderChoices(exp.options);
+  } else if (exp.type === 'multi') {
+    $('text-mode').style.display = 'none'; renderMulti(exp.options, exp.max);
+  } else if (exp.type === 'scale') {
+    $('text-mode').style.display = 'none'; renderScale();
+  } else if (exp.type === 'reason') {
+    $('text-mode').style.display = 'none'; renderReason(exp.areas, exp.max);
+  }
+}
+function renderChoices(options) {
+  const area = $('choice-area');
+  area.innerHTML = options.map(o => '<button class="choice-btn" onclick="chooseAnswer(this.dataset.v)" data-v="' + escHtml(o) + '">' + escHtml(o) + '</button>').join('');
+  area.style.display = 'flex';
+}
+function renderMulti(options, max) {
+  currentMultiOptions = options; currentMultiMax = max || 3; multiSelected = [];
+  const area = $('choice-area');
+  let html = '<div class="multi-hint">最大' + currentMultiMax + 'つまで選べます</div>';
+  html += '<div class="multi-grid">' + options.map((o, i) => '<button class="choice-btn" data-i="' + i + '" onclick="toggleMulti(' + i + ')">' + escHtml(o) + '</button>').join('') + '</div>';
+  html += '<button class="btn-primary multi-go" id="multi-go" onclick="submitMulti()" disabled>これで決定</button>';
+  area.innerHTML = html; area.style.display = 'flex';
+}
+function toggleMulti(i) {
+  if (busy) return;
+  const btn = $('choice-area').querySelector('[data-i="' + i + '"]');
+  const idx = multiSelected.indexOf(i);
+  if (idx >= 0) { multiSelected.splice(idx, 1); btn.classList.remove('selected'); }
+  else { if (multiSelected.length >= currentMultiMax) return; multiSelected.push(i); btn.classList.add('selected'); }
+  $('multi-go').disabled = multiSelected.length === 0;
+}
+function submitMulti() {
+  if (busy || multiSelected.length === 0) return;
+  const ans = multiSelected.map(i => currentMultiOptions[i]).join('、');
+  handleAnswer(ans, false);
+}
+function renderScale() {
+  const area = $('choice-area');
+  let html = '<div class="scale-labels"><span>1・低い</span><span>10・高い</span></div><div class="scale-wrap">';
+  for (let n = 1; n <= 10; n++) html += '<button class="scale-btn" onclick="chooseAnswer(\'' + n + ' / 10\')">' + n + '</button>';
+  html += '</div><div class="skip-link" style="padding-top:10px;"><button onclick="onSkip()">スキップする</button></div>';
+  area.innerHTML = html; area.style.display = 'block';
+}
+function chooseAnswer(value) { if (!busy) handleAnswer(value, false); }
+function comingSoon() { showScreen('screen-soon'); }
+
+// ---- reason：エリアを選んで、それぞれ書く ----
+function renderReason(areas, max) {
+  reasonAreas = areas || []; reasonSelected = []; reasonText = {}; reasonMax = max || 3;
+  const chips = '<div class="multi-grid">' + reasonAreas.map(a =>
+    '<button class="choice-btn" data-k="' + a.key + '" onclick="toggleArea(\'' + a.key + '\')">' + escHtml(a.label) + '</button>').join('') + '</div>';
+  $('choice-area').innerHTML =
+    '<div class="multi-hint">近いものを、最大' + reasonMax + 'つまで選べます</div>' + chips +
+    '<div id="reason-panels"></div>' +
+    '<button class="btn-primary multi-go" id="reason-go" onclick="submitReason()">これで次へ</button>' +
+    '<div class="skip-link" style="padding-top:6px;"><button onclick="onSkip()">スキップする</button></div>';
+  $('choice-area').style.display = 'flex';
+}
+function toggleArea(k) {
+  if (busy) return;
+  const btn = $('choice-area').querySelector('[data-k="' + k + '"]');
+  const i = reasonSelected.indexOf(k);
+  if (i >= 0) { reasonSelected.splice(i, 1); btn.classList.remove('selected'); delete reasonText[k]; }
+  else { if (reasonSelected.length >= reasonMax) return; reasonSelected.push(k); btn.classList.add('selected'); }
+  renderReasonPanels();
+}
+function renderReasonPanels() {
+  const html = reasonAreas.filter(a => reasonSelected.indexOf(a.key) >= 0).map(a => {
+    const val = reasonText[a.key] || '';
+    const chips = a.starters.map(s => '<button class="starter-chip" onclick="addStarter(\'' + a.key + '\',\'' + escHtml(s) + '\')">' + escHtml(s) + '</button>').join('');
+    return '<div class="reason-panel">' +
+      '<div class="reason-plabel">' + escHtml(a.label) + 'について</div>' +
+      '<textarea class="reason-ta" id="rta-' + a.key + '" placeholder="例）' + escHtml(a.starters[0]) + ' など" oninput="onReasonInput(\'' + a.key + '\')">' + escHtml(val) + '</textarea>' +
+      '<button class="reason-help-toggle" onclick="toggleStarters(\'' + a.key + '\')">言葉が出てこないときは、例から選ぶ</button>' +
+      '<div class="starter-chips" id="rs-' + a.key + '" style="display:none;">' + chips + '</div>' +
+      '</div>';
+  }).join('');
+  $('reason-panels').innerHTML = html;
+}
+function onReasonInput(k) { reasonText[k] = $('rta-' + k).value; }
+function toggleStarters(k) { const el = $('rs-' + k); el.style.display = (el.style.display === 'none') ? 'flex' : 'none'; }
+function addStarter(k, phrase) {
+  const ta = $('rta-' + k);
+  ta.value = (ta.value.trim() ? ta.value.replace(/\s*$/, '') + '\n' : '') + '・' + phrase;
+  reasonText[k] = ta.value; ta.focus();
+}
+function submitReason() {
+  if (busy) return;
+  const parts = [];
+  reasonAreas.forEach(a => {
+    if (reasonSelected.indexOf(a.key) >= 0) {
+      const t = (reasonText[a.key] || '').trim();
+      parts.push('【' + a.label + '】' + (t ? t : '（くわしくは話したい）'));
+    }
+  });
+  if (parts.length === 0) { handleAnswer('', true); return; }
+  handleAnswer(parts.join('\n'), false);
+}
+
+// ====== 進行 ======
+function startFlow(kind) {
+  activeSteps = FLOWS[kind].steps;
+  si = 0; phase = 'main'; pendingQ = null; qa = []; ackIndex = 0; skipIndex = 0; busy = false; topicAnswer = ''; expecting = null;
+  currentRound = null;
+  body().innerHTML = '';
+  $('input-area').style.display = 'block';
+  $('make-sheet-wrap').style.display = 'none';
+  $('chat-sub').textContent = 'あなたの言葉を整理するお手伝いをします';
+  showScreen('screen-chat');
+  const s0 = activeSteps[0];
+  expecting = { type: s0.type, options: s0.options, max: s0.max, placeholder: s0.placeholder, areas: s0.areas };
+  aiSequence([{ text: FLOWS[kind].greeting }, { text: s0.q, isQuestion: true }], () => setupInput(expecting));
+}
+
+function onSend() {
+  if (busy) return;
+  const text = $('msg-input').value.trim();
+  if (text === '') return;
+  handleAnswer(text, false);
+}
+function onSkip() { if (!busy) handleAnswer('', true); }
+
+function handleAnswer(text, isSkip) {
+  lockInput();
+  addBubble('me', isSkip ? '（この質問はとばします）' : text);
+  if (pendingQ !== null) { qa.push({ q: pendingQ, a: isSkip ? '' : text }); pendingQ = null; }
+  advance(text, isSkip);
+}
+
+function advance(lastAnswer, isSkip) {
+  const step = activeSteps[si];
+  const isMain = (phase === 'main');
+  const plain = isMain && (step.type === 'choice' || step.type === 'scale' || step.type === 'multi');
+  if (step.isTopic && !isSkip) topicAnswer = lastAnswer;
+
+  // step.ack は「主の問い」への受け止め専用。追加の問い（fq）への返事には使わない
+  const ackText = isSkip ? reflection('', false) : ((isMain && step.ack) ? step.ack(lastAnswer) : reflection(lastAnswer, plain));
+
+  if (phase === 'main' && step.fq && !isSkip) {
+    phase = 'followup'; expecting = { type: 'text' };
+    aiSequence([{ text: ackText }, { text: step.fq, isQuestion: true }], () => setupInput(expecting));
+    return;
+  }
+  si++; phase = 'main';
+  if (si < activeSteps.length) {
+    const next = activeSteps[si];
+    expecting = { type: next.type, options: next.options, max: next.max, placeholder: next.placeholder, areas: next.areas };
+    const items = [{ text: ackText }];
+    if (!isSkip && step.bridgeNext) items.push({ text: step.bridgeNext });
+    items.push({ text: next.q, isQuestion: true });
+    aiSequence(items, () => setupInput(expecting));
+  } else {
+    aiSequence([{ text: ackText }, { text: CLOSING }], finishChat);
+  }
+}
+
+function finishChat() {
+  $('chat-sub').textContent = '対話が終わりました';
+  $('input-area').style.display = 'none';
+  $('make-sheet-wrap').style.display = 'block';
+  scrollDown();
+}
+
+// ====== シート ======
+function showSheet() {
+  if (!currentRound) {
+    const t = (topicAnswer || (qa.find(x => x.a && x.a.trim()) || {}).a || '今日の対話').replace(/\s+/g, ' ').trim();
+    currentRound = { date: fmtDate(NOW), topic: t.slice(0, 40), qa: qa.slice(), memo: '', today: true };
+    rounds.push(currentRound);
+  }
+  $('sheet-body').innerHTML = qa.map(item => {
+    const a = (item.a || '').trim();
+    return '<div class="sheet-block"><div class="sheet-q">' + escHtml(item.q) + '</div><div class="sheet-a' + (a ? '' : ' empty') + '">' + (a ? escHtml(a) : '（記入なし）') + '</div></div>';
+  }).join('');
+  showScreen('screen-sheet');
+}
+function buildPlainText() {
+  let out = "■ カウンセリング準備シート（対話の記録）\n\n";
+  qa.forEach(item => { out += "【問い】" + item.q + "\n" + (item.a && item.a.trim() ? item.a.trim() : "（記入なし）") + "\n\n"; });
+  return out.trim();
+}
+function copySheet() {
+  const text = buildPlainText();
+  if (navigator.clipboard && navigator.clipboard.writeText) { navigator.clipboard.writeText(text).then(showToast).catch(() => fallbackCopy(text)); }
+  else { fallbackCopy(text); }
+}
+function fallbackCopy(text) {
+  try { const ta = document.createElement('textarea'); ta.value = text; document.body.appendChild(ta); ta.select(); document.execCommand('copy'); document.body.removeChild(ta); showToast(); }
+  catch (e) { alert('コピーできませんでした。お手数ですが手動で選択してください。'); }
+}
+function showToast() { const t = $('toast'); t.classList.add('show'); setTimeout(() => t.classList.remove('show'), 1800); }
+
+// ====== 気づきメモ ======
+function goMemo() { $('memo-input').value = currentRound ? currentRound.memo : ''; showScreen('screen-memo'); $('memo-input').focus(); }
+function saveMemo() { if (currentRound) currentRound.memo = $('memo-input').value.trim(); showTimeline(); }
+
+// ====== ふりかえり ======
+function showTimeline() {
+  $('timeline').innerHTML = rounds.map((r, i) => {
+    const detail = (r.qa || []).map(x => {
+      const a = (x.a || '').trim();
+      return '<div class="tl-qa"><div class="q">' + escHtml(x.q) + '</div><div class="a' + (a ? '' : ' empty') + '">' + (a ? escHtml(a) : '（記入なし）') + '</div></div>';
+    }).join('');
+    const memo = (r.memo || '').trim();
+    return '<div class="tl-node' + (r.today ? ' today' : '') + '"><div class="tl-card">' +
+      '<div class="tl-date">' + escHtml(r.date) + (r.today ? '<span class="tl-badge">今日</span>' : '') + '</div>' +
+      '<div class="tl-topic">' + escHtml(r.topic || '対話の記録') + '</div>' +
+      '<div class="tl-label">気づき</div>' +
+      '<div class="tl-memo' + (memo ? '' : ' empty') + '">' + (memo ? escHtml(memo) : '（まだ記録していません）') + '</div>' +
+      (detail ? '<button class="tl-toggle" onclick="toggleDetail(' + i + ')">話した内容を見る</button><div class="tl-detail" id="detail-' + i + '">' + detail + '</div>' : '') +
+      '</div></div>';
+  }).join('');
+  showScreen('screen-timeline');
+}
+function toggleDetail(i) {
+  const el = $('detail-' + i); const btn = el.previousElementSibling;
+  const open = el.classList.toggle('open'); btn.textContent = open ? '閉じる' : '話した内容を見る';
+}
+
+// ====== 新しい回 ======
+function restartAll() {
+  si = 0; phase = 'main'; pendingQ = null; qa = []; ackIndex = 0; skipIndex = 0; busy = false; topicAnswer = ''; expecting = null; currentRound = null;
+  body().innerHTML = '';
+  $('input-area').style.display = 'block';
+  $('make-sheet-wrap').style.display = 'none';
+  $('chat-sub').textContent = 'あなたの言葉を整理するお手伝いをします';
+  showScreen('screen-start');
+}
+
+// 入力欄：高さ自動・Enterで送信（Shift+Enterで改行）
+const mi = $('msg-input');
+mi.addEventListener('input', function () { this.style.height = 'auto'; this.style.height = Math.min(this.scrollHeight, 120) + 'px'; });
+mi.addEventListener('keydown', function (e) { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); onSend(); } });
+</script>
+</body>
+</html>
